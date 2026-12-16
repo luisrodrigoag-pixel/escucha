@@ -106,6 +106,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
   font:inherit;font-size:14px;font-weight:600;cursor:pointer;flex:none}
 .b.sec{background:transparent;color:var(--fg);border-color:var(--borde)}
 .b:hover{border-color:var(--oro)}
+.b:disabled{opacity:.55;cursor:progress}
 
 .reg{display:flex;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--borde);font-size:13px}
 .reg .q{font-weight:600}
@@ -721,7 +722,7 @@ function verRecibo(folio){
   $("#ctx").textContent = "Recibo " + folioTxt(r.folio);
   $("#vista").innerHTML = `
     <div class="acciones no-print">
-      <button class="b" id="r-compartir" type="button">Compartir PDF</button>
+      <button class="b" id="r-compartir" type="button" disabled>Preparando PDF…</button>
       <button class="b sec" id="r-imprimir" type="button">Imprimir</button>
       <button class="b sec" id="r-nuevo" type="button">Nuevo recibo</button></div>
     <article class="recibo">
@@ -748,7 +749,7 @@ function verRecibo(folio){
       </div>
       <div class="leg">${DOM_SEC} · Este recibo ampara únicamente la cantidad entregada en efectivo en la fecha indicada.</div>
     </article>`;
-  $("#r-compartir").onclick = () => compartirRecibo(r);
+  prepararPdf(r);
   $("#r-imprimir").onclick = () => window.print();
   $("#r-nuevo").onclick = recibosMenu;
 }
@@ -814,20 +815,28 @@ async function pdfRecibo(r){
   doc.text(DOM_SEC + " · Este recibo ampara únicamente la cantidad entregada en efectivo en la fecha indicada.", M + W / 2, y + 14, { align: "center", maxWidth: W });
   return doc.output("blob");
 }
-async function compartirRecibo(r){
-  if (!window.jspdf) return aviso("Todavía se está cargando; intenta en un segundo");
+/* El iPad solo abre la hoja de compartir si navigator.share() se llama EN el toque mismo; si antes
+   se espera a armar el PDF, Safari lo rechaza sin decir nada (16-dic-2026: "el botón no jala").
+   Por eso el PDF se arma al abrir el recibo y el botón se habilita cuando ya está listo. */
+async function prepararPdf(r){
+  const btn = $("#r-compartir");
+  for (let i = 0; !window.jspdf && i < 100; i++) await new Promise(ok => setTimeout(ok, 100));
+  if (!window.jspdf) { btn.textContent = "PDF no disponible"; return; }
   const nombre = `Recibo ${folioTxt(r.folio)} - ${r.cliente.replace(/[\\/:*?"<>|]/g, "")}.pdf`;
   let archivo;
   try { archivo = new File([await pdfRecibo(r)], nombre, { type: "application/pdf" }); }
-  catch (e) { return aviso("No se pudo armar el PDF"); }
-  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
-    try { await navigator.share({ files: [archivo], title: "Recibo " + folioTxt(r.folio) }); }
-    catch (e) { if (e.name !== "AbortError") aviso("No se pudo compartir"); }
-    return;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(archivo); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
-  aviso("PDF descargado: " + nombre);
+  catch (e) { btn.textContent = "PDF no disponible"; return; }
+  if (!document.body.contains(btn)) return;
+  btn.disabled = false; btn.textContent = "Compartir PDF";
+  btn.onclick = () => {
+    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      navigator.share({ files: [archivo] }).catch(e => { if (e.name !== "AbortError") aviso("No se pudo compartir: " + e.name); });
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(archivo); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    aviso("PDF descargado: " + nombre);
+  };
 }
 
 function bajarRecibos(){
