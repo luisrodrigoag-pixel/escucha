@@ -145,6 +145,43 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 @media (prefers-reduced-motion:no-preference){.toast{animation:sube .22s ease-out}}
 @keyframes sube{from{opacity:0;transform:translate(-50%,8px)}}
 @media(max-width:430px){h1{font-size:25px}.barra .aviso{display:none}.b{flex:1}}
+/* ---- Recibos de efectivo (16-dic-2026) ---- */
+.firma-caja{border:1px dashed var(--borde);border-radius:3px;background:var(--bg);position:relative}
+.firma-caja canvas{display:block;width:100%;height:150px;touch-action:none;cursor:crosshair}
+.firma-caja .borra{position:absolute;right:6px;top:6px;font-size:11px;padding:4px 8px}
+.firma-caja .pie{position:absolute;left:10px;bottom:6px;font-size:11px;color:var(--tenue);pointer-events:none}
+.letra-auto{font-size:12px;color:var(--tenue);margin-top:5px;min-height:18px}
+.acciones{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px}
+.recibo{background:#fff;color:#1b1b1b;border:1px solid #d9d2c2;max-width:760px;margin:0 auto 18px;font-family:var(--texto)}
+.recibo .cab{display:flex;align-items:center;gap:14px;background:#1e1e1c;color:#f3efe6;padding:12px 18px}
+.recibo .cab img{height:44px;width:auto}
+.recibo .cab .t{font-weight:700;font-size:16px;letter-spacing:.04em}
+.recibo .cab .s{font-size:10.5px;color:#c3bdb0}
+.recibo .cab .f{margin-left:auto;text-align:right;color:#b08d4f;font-weight:700;font-size:11px}
+.recibo .cab .f b{display:block;font-size:19px}
+.recibo .cuerpo{padding:16px 20px 10px}
+.recibo .lugar{text-align:right;font-size:12px;color:#6b675f}
+.recibo .imp{border:1.5px solid #b08d4f;padding:10px 14px;margin:10px 0 12px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.recibo .imp .n{font-size:24px;font-weight:700}
+.recibo .imp .l{font-size:11.5px;color:#444}
+.recibo .txt{font-size:13px;line-height:1.55;margin:0 0 10px}
+.recibo table{width:100%;border-collapse:collapse;font-size:12px}
+.recibo td{padding:6px 0;border-bottom:1px solid #e2dccf;vertical-align:top}
+.recibo td:first-child{color:#6b675f;width:34%;text-transform:uppercase;font-size:10.5px;letter-spacing:.04em}
+.recibo td:last-child{font-weight:600}
+.recibo .firmas{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:14px}
+.recibo .firmas div{text-align:center;font-size:11px;color:#6b675f}
+.recibo .firmas img{height:70px;max-width:100%;display:block;margin:0 auto}
+.recibo .firmas .linea{border-top:1px solid #1b1b1b;margin-top:2px;padding-top:4px;color:#1b1b1b;font-weight:600;font-size:12px}
+.recibo .firmas .rol{color:#b08d4f;font-weight:700;letter-spacing:.08em;font-size:10px;margin-bottom:4px}
+.recibo .leg{font-size:9.5px;color:#6b675f;text-align:center;padding:8px 20px 12px;border-top:1px solid #e2dccf}
+@media print{
+  @page{size:letter;margin:12mm}
+  body{background:#fff}
+  body::before,header,.barra,.no-print,.toast{display:none!important}
+  main{padding:0}
+  .recibo{border:1px solid #bbb;margin:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head><body>
 
@@ -392,6 +429,11 @@ function menu(){
           <span><span class="nom">${esc(i.nombre)}</span><span class="det">${esc(i.det)}</span></span>
           <span class="cuenta${n ? " hay" : ""}">${n ? n + (n === 1 ? " guardada" : " guardadas") : "sin capturas"}</span>
         </button>`;}).join("")}
+      <button class="inst" data-i="RECIBOS" style="border-left-color:var(--carbon)">
+        <span class="letra">$</span>
+        <span><span class="nom">Recibo de pago en efectivo</span><span class="det">Cobro a cliente con firma en pantalla y recibo en PDF</span></span>
+        <span class="cuenta${recibos.length ? " hay" : ""}">${recibos.length ? recibos.length + (recibos.length === 1 ? " recibo" : " recibos") : "sin recibos"}</span>
+      </button>
       <button class="inst" data-i="EXPORTAR" style="border-left-color:var(--carbon)">
         <span class="letra">↗</span>
         <span><span class="nom">Exportar y respaldar</span><span class="det">Revisar lo capturado y pasarlo a Excel</span></span>
@@ -403,7 +445,7 @@ function menu(){
   pintaEstado();
   pintaInstalacion();
   document.querySelectorAll(".inst").forEach(b => b.onclick = () =>
-    b.dataset.i === "EXPORTAR" ? exportar() : abrir(b.dataset.i));
+    b.dataset.i === "EXPORTAR" ? exportar() : b.dataset.i === "RECIBOS" ? recibosMenu() : abrir(b.dataset.i));
 }
 
 function bloqueExtra([k, etiqueta, tipo]){
@@ -553,6 +595,173 @@ function exportar(){
     guardados = f ? guardados.filter(g => g.instrumento !== f) : [];
     persiste(); aviso("Borrado de la tableta"); exportar();
   };
+}
+
+/* ---- Recibos de pago en efectivo ----------------------------------------------------
+   Luis Ro, 16-dic-2026: "con la tablet de la empresa llevemos un registro … meterlos ahí en
+   digital". Mismo principio que las encuestas: todo vive en la tableta (sin señal también) y
+   se saca por CSV. El folio es consecutivo POR TABLETA y lleva prefijo D- para no chocar con
+   el talonario de papel (00001…). La firma se guarda como imagen dentro del registro; el CSV
+   no la lleva, solo el recibo impreso o en PDF. */
+const LLAVE_REC = "seguriprev-recibos-v1";
+const EMPRESA = "PROTECCIÓN Y SEGURIDAD PRIVADA SECURITAS, S. DE R.L. DE C.V.";
+const RFC_SEC = "PSP220203B19";
+const DOM_SEC = "Calle 2 Poniente 2101, Barrio de San Miguelito, Puebla, Pue.";
+let recibos = [];
+try { recibos = JSON.parse(localStorage.getItem(LLAVE_REC) || "[]"); } catch (e) { recibos = []; }
+function persisteRec(){ try { localStorage.setItem(LLAVE_REC, JSON.stringify(recibos)); return true; } catch(e){ return false; } }
+const folioTxt = n => "D-" + String(n).padStart(4, "0");
+const pesos = v => "$" + Number(v).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const fechaLarga = iso => { const [a, m, d] = iso.split("-").map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
+
+/* Importe con letra, igual que la cotización y el recibo de papel: UN PESO, VEINTIÚN PESOS,
+   UN MILLÓN DE PESOS. */
+function letras(n){
+  const U = ["","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE",
+             "CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE"];
+  const D = {30:"TREINTA",40:"CUARENTA",50:"CINCUENTA",60:"SESENTA",70:"SETENTA",80:"OCHENTA",90:"NOVENTA"};
+  const C = {100:"CIEN",200:"DOSCIENTOS",300:"TRESCIENTOS",400:"CUATROCIENTOS",500:"QUINIENTOS",
+             600:"SEISCIENTOS",700:"SETECIENTOS",800:"OCHOCIENTOS",900:"NOVECIENTOS"};
+  if (n === 0) return "CERO";
+  if (n <= 20) return U[n];
+  if (n < 30) return "VEINTI" + U[n - 20];
+  if (n < 100) { const d = Math.floor(n / 10) * 10, r = n % 10; return D[d] + (r ? " Y " + U[r] : ""); }
+  if (n < 1000) { const c = Math.floor(n / 100) * 100, r = n % 100; return (c === 100 && r ? "CIENTO" : C[c]) + (r ? " " + letras(r) : ""); }
+  if (n < 1e6) { const m = Math.floor(n / 1000), r = n % 1000; return (m === 1 ? "MIL" : letras(m) + " MIL") + (r ? " " + letras(r) : ""); }
+  const m = Math.floor(n / 1e6), r = n % 1e6; return (m === 1 ? "UN MILLÓN" : letras(m) + " MILLONES") + (r ? " " + letras(r) : "");
+}
+function enLetra(v){
+  const cent = Math.round(v * 100), p = Math.floor(cent / 100);
+  let t = letras(p);
+  if (t.endsWith("VEINTIUNO")) t = t.slice(0, -9) + "VEINTIÚN"; else if (t.endsWith("UNO")) t = t.slice(0, -3) + "UN";
+  if (p && p % 1e6 === 0) t += " DE";
+  return `${t} ${p === 1 ? "PESO" : "PESOS"} ${String(cent % 100).padStart(2, "0")}/100 M.N.`;
+}
+
+function padFirma(canvas){
+  const ctx = canvas.getContext("2d");
+  let trazo = false, hay = false;
+  const ajusta = () => { const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+    canvas.width = r.width * k; canvas.height = r.height * k; ctx.scale(k, k);
+    ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111"; hay = false; };
+  ajusta();
+  const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  canvas.onpointerdown = e => { trazo = true; canvas.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pos(e)); };
+  canvas.onpointermove = e => { if (!trazo) return; ctx.lineTo(...pos(e)); ctx.stroke(); hay = true; };
+  canvas.onpointerup = canvas.onpointercancel = () => { trazo = false; };
+  return { borrar: ajusta, vacia: () => !hay, png: () => canvas.toDataURL("image/png") };
+}
+
+function recibosMenu(){
+  actual = null;
+  $("#volver").hidden = false; $("#barra").hidden = true; $("#ctx").textContent = "Recibos de efectivo";
+  const sig = (recibos.reduce((m, r) => Math.max(m, r.folio), 0)) + 1;
+  const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  $("#vista").innerHTML = `
+    <h1>Recibo de pago en efectivo</h1>
+    <p class="bajada">Llena lo del cobro, que firmen en la pantalla quien entrega y quien recibe, y guárdalo.
+      El recibo sale listo para imprimir o compartir en PDF. Folio siguiente: <b>${folioTxt(sig)}</b>.</p>
+    <div class="tarjeta"><h2>Cobro</h2><div class="campos">
+      <div><label for="r-fecha">Fecha</label><input id="r-fecha" type="date" value="${hoy}"></div>
+      <div><label for="r-cliente">Cliente que paga</label><input id="r-cliente" type="text" autocomplete="off"></div>
+      <div><label for="r-importe">Importe en efectivo ($)</label><input id="r-importe" type="text" inputmode="decimal" autocomplete="off"></div>
+    </div>
+    <div class="letra-auto" id="r-letra"></div>
+    <div class="campos" style="margin-top:10px">
+      <div><label for="r-tipo">Concepto</label><select id="r-tipo">
+        <option>Servicio de seguridad privada del mes de</option><option>Anticipo de servicio de seguridad privada</option>
+        <option>Abono a saldo pendiente</option><option>Servicio extraordinario o elemento adicional</option><option>Otro</option></select></div>
+      <div><label for="r-detalle">Detalle (mes, servicio, factura…)</label><input id="r-detalle" type="text" autocomplete="off"></div>
+    </div></div>
+    <div class="tarjeta"><h2>Firmas</h2><div class="campos">
+      <div><label for="r-entrega">Entrega (nombre, por el cliente)</label><input id="r-entrega" type="text" autocomplete="off">
+        <div class="firma-caja" style="margin-top:8px"><canvas id="f-entrega"></canvas>
+          <button class="b sec borra" type="button" data-b="entrega">Borrar</button><span class="pie">Firma de quien entrega</span></div></div>
+      <div><label for="r-recibe">Recibe (nombre, por Securitas)</label><input id="r-recibe" type="text" autocomplete="off">
+        <div class="firma-caja" style="margin-top:8px"><canvas id="f-recibe"></canvas>
+          <button class="b sec borra" type="button" data-b="recibe">Borrar</button><span class="pie">Firma de quien recibe</span></div></div>
+    </div></div>
+    <div class="acciones"><button class="b" id="r-guardar" type="button">Guardar y ver recibo</button></div>
+    <div class="tarjeta"><h2>Recibos en esta tableta</h2>
+      ${recibos.length ? recibos.slice().reverse().map(r => `<div class="reg"><span class="q">${folioTxt(r.folio)}</span>
+        <span>${esc(r.cliente)} · ${pesos(r.importe)}</span><span class="c">${esc(r.fecha)}</span>
+        <button class="b sec" type="button" data-ver="${r.folio}" style="padding:5px 10px;font-size:12px">Ver</button></div>`).join("")
+        : `<p class="vacio">Todavía no hay recibos.</p>`}
+      <div class="acciones" style="margin-top:12px">
+        <button class="b sec" id="r-csv" type="button">Descargar registro (CSV)</button></div>
+    </div>`;
+  const pads = { entrega: padFirma($("#f-entrega")), recibe: padFirma($("#f-recibe")) };
+  document.querySelectorAll("[data-b]").forEach(b => b.onclick = () => pads[b.dataset.b].borrar());
+  const num = () => Number(String($("#r-importe").value).replace(/[^0-9.]/g, ""));
+  $("#r-importe").oninput = () => { const v = num(); $("#r-letra").textContent = v > 0 ? enLetra(v) : ""; };
+  document.querySelectorAll("[data-ver]").forEach(b => b.onclick = () => verRecibo(Number(b.dataset.ver)));
+  $("#r-csv").onclick = bajarRecibos;
+  $("#r-guardar").onclick = () => {
+    const v = num(), cliente = $("#r-cliente").value.trim(), entrega = $("#r-entrega").value.trim(), recibe = $("#r-recibe").value.trim();
+    if (!cliente) return aviso("Falta el cliente");
+    if (!(v > 0)) return aviso("Falta el importe");
+    if (!entrega || !recibe) return aviso("Faltan los nombres de quien entrega y quien recibe");
+    if (pads.entrega.vacia() || pads.recibe.vacia()) return aviso("Faltan las dos firmas");
+    const tipo = $("#r-tipo").value, det = $("#r-detalle").value.trim();
+    const concepto = tipo === "Otro" ? (det || "Otro") : (tipo + (det ? " " + det : ""));
+    const reg = { folio: sig, fecha: $("#r-fecha").value || hoy, cliente, importe: Math.round(v * 100) / 100,
+                  letra: enLetra(v), concepto, entrega, recibe, firmaEntrega: pads.entrega.png(),
+                  firmaRecibe: pads.recibe.png(), capturado: new Date().toISOString() };
+    recibos.push(reg);
+    if (!persisteRec()) { recibos.pop(); return aviso("No se pudo guardar en esta tableta (memoria llena)"); }
+    aviso("Recibo " + folioTxt(sig) + " guardado");
+    verRecibo(sig);
+  };
+}
+
+function verRecibo(folio){
+  const r = recibos.find(x => x.folio === folio); if (!r) return recibosMenu();
+  $("#ctx").textContent = "Recibo " + folioTxt(r.folio);
+  $("#vista").innerHTML = `
+    <div class="acciones no-print">
+      <button class="b" id="r-imprimir" type="button">Imprimir o guardar PDF</button>
+      <button class="b sec" id="r-nuevo" type="button">Nuevo recibo</button></div>
+    <article class="recibo">
+      <div class="cab"><img src="logo.png" alt="SEGURIPREV SECURITAS">
+        <div><div class="t">RECIBO DE PAGO EN EFECTIVO</div><div class="s">${EMPRESA}</div></div>
+        <div class="f">FOLIO<b>${folioTxt(r.folio)}</b></div></div>
+      <div class="cuerpo">
+        <div class="lugar">Puebla, Puebla, a ${fechaLarga(r.fecha)}</div>
+        <div class="imp"><span class="n">${pesos(r.importe)}</span><span class="l">${esc(r.letra)}</span></div>
+        <p class="txt">Recibimos de <b>${esc(r.cliente.toUpperCase())}</b> la cantidad de ${pesos(r.importe)}
+          (${esc(r.letra)}), en <b>EFECTIVO</b>, por concepto de ${esc(r.concepto)}.</p>
+        <table>
+          <tr><td>Cliente</td><td>${esc(r.cliente.toUpperCase())}</td></tr>
+          <tr><td>Concepto</td><td>${esc(r.concepto)}</td></tr>
+          <tr><td>Forma de pago</td><td>Efectivo · moneda nacional (MXN)</td></tr>
+          <tr><td>Recibe</td><td>${EMPRESA} · RFC ${RFC_SEC}</td></tr>
+        </table>
+        <div class="firmas">
+          <div><div class="rol">ENTREGA</div><img src="${r.firmaEntrega}" alt="Firma de quien entrega">
+            <div class="linea">${esc(r.entrega.toUpperCase())}</div>por ${esc(r.cliente)}</div>
+          <div><div class="rol">RECIBE</div><img src="${r.firmaRecibe}" alt="Firma de quien recibe">
+            <div class="linea">${esc(r.recibe.toUpperCase())}</div>por SECURITAS</div>
+        </div>
+      </div>
+      <div class="leg">${DOM_SEC} · Este recibo ampara únicamente la cantidad entregada en efectivo en la fecha indicada.</div>
+    </article>`;
+  $("#r-imprimir").onclick = () => window.print();
+  $("#r-nuevo").onclick = recibosMenu;
+}
+
+function bajarRecibos(){
+  if (!recibos.length) return aviso("Todavía no hay recibos");
+  const cols = ["folio","fecha","cliente","importe","letra","concepto","entrega","recibe","capturado"];
+  const linea = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const txt = [cols.map(linea).join(","), ...recibos.map(r => cols.map(c => linea(c === "folio" ? folioTxt(r.folio) : r[c])).join(","))].join("\n");
+  const blob = new Blob(["﻿" + txt], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `recibos-efectivo-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  aviso("Descargado");
 }
 
 /* ---- Instalar en la tableta -------------------------------------------------------

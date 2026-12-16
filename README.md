@@ -30,6 +30,14 @@
 | **E** | Evaluación de supervisión | Confidencial; sin el nombre de quien contesta |
 | **F** | Encuesta de satisfacción al cliente | La contesta el administrador o encargado del servicio |
 
+## Recibo de pago en efectivo
+
+Desde el menú, **Recibo de pago en efectivo**: cliente, importe (la cantidad con letra sale sola),
+concepto, nombre y **firma en pantalla** de quien entrega y de quien recibe. Al guardar se genera el
+recibo con folio consecutivo de la tableta (`D-0001`, `D-0002`…; la D lo distingue del talonario de
+papel) y se imprime o se guarda en PDF desde el mismo botón. Los recibos se quedan en la tableta y
+se sacan con **Descargar registro (CSV)**.
+
 ## En el iPad
 
 1. Abrir la liga en **Safari** y tocar **Instalar**, abajo de la lista: la app enseña los tres pasos.

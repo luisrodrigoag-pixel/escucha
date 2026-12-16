@@ -7,7 +7,7 @@
    Estrategia: red primero y caché de respaldo, para que una versión nueva llegue sola
    en cuanto haya internet. Nunca guarda respuestas de encuestas: esas viven en
    localStorage, no pasan por aquí. */
-const CACHE = "escucha-v1";
+const CACHE = "escucha-v2";
 const ACTIVOS = ["./", "./index.html", "./escudo.png", "./logo.png", "./favicon.png",
                  "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
                  "./manifest.webmanifest"];
