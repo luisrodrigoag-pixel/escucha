@@ -7,10 +7,10 @@
    Estrategia: red primero y caché de respaldo, para que una versión nueva llegue sola
    en cuanto haya internet. Nunca guarda respuestas de encuestas: esas viven en
    localStorage, no pasan por aquí. */
-const CACHE = "escucha-v2";
+const CACHE = "escucha-v3";
 const ACTIVOS = ["./", "./index.html", "./escudo.png", "./logo.png", "./favicon.png",
                  "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",
-                 "./manifest.webmanifest"];
+                 "./manifest.webmanifest", "./jspdf.umd.min.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ACTIVOS)).then(() => self.skipWaiting()));
