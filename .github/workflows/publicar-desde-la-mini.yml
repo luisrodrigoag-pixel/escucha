@@ -1,0 +1,15 @@
+# Respaldo: publica desde la mini cuando GitHub no asigna máquinas. Solo a mano.
+name: Publicar desde la mini
+on: workflow_dispatch
+permissions: {contents: read, pages: write, id-token: write}
+jobs:
+  publicar:
+    runs-on: [self-hosted, mini-escucha]
+    timeout-minutes: 10
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - run: COPYFILE_DISABLE=1 tar --format ustar --exclude .git --exclude .github -cf "$RUNNER_TEMP/artifact.tar" .
+      - uses: actions/upload-artifact@v4
+        with: {name: github-pages, path: "${{ runner.temp }}/artifact.tar", retention-days: 1}
+      - uses: actions/deploy-pages@v4
