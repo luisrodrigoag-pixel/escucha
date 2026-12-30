@@ -641,6 +641,18 @@ function enLetra(v){
   return `${t} ${p === 1 ? "PESO" : "PESOS"} ${String(cent % 100).padStart(2, "0")}/100 M.N.`;
 }
 
+/* Luis Ro, 30-dic-2026: entrega Seguriprev Securitas y recibe Finanzas. Los recibos firmados antes
+   de ese cambio no traen "partes" y se siguen mostrando como se firmaron (cliente → Securitas). */
+const PARTES = { entrega: "Seguriprev Securitas", recibe: "Finanzas" };
+function textosRecibo(r){
+  const cli = r.cliente.toUpperCase(), cant = `${pesos(r.importe)} (${r.letra}), en EFECTIVO`;
+  if (!r.partes) return { texto: `Recibimos de ${cli} la cantidad de ${cant}, por concepto de ${r.concepto}.`,
+    filas: [["Recibe", EMPRESA + " · RFC " + RFC_SEC]], porEntrega: "por " + r.cliente, porRecibe: "por SECURITAS" };
+  const e = r.partes.entrega.toUpperCase(), f = r.partes.recibe.toUpperCase();
+  return { texto: `${f} recibe de ${e} la cantidad de ${cant}, del pago de ${cli}, por concepto de ${r.concepto}.`,
+    filas: [["Entrega", e], ["Recibe", f]], porEntrega: "por " + e, porRecibe: "por " + f };
+}
+
 function padFirma(canvas){
   const ctx = canvas.getContext("2d");
   let trazo = false, hay = false;
@@ -663,7 +675,7 @@ function recibosMenu(){
   $("#vista").innerHTML = `
     <h1>Recibo de pago en efectivo</h1>
     <p class="bajada">Llena lo del cobro, que firmen en la pantalla quien entrega y quien recibe, y guárdalo.
-      El recibo sale listo para compartirle el PDF al cliente o imprimirlo. Folio siguiente: <b>${folioTxt(sig)}</b>.</p>
+      Entrega <b>Seguriprev Securitas</b> y recibe <b>Finanzas</b>. El recibo sale listo para compartir en PDF o imprimir. Folio siguiente: <b>${folioTxt(sig)}</b>.</p>
     <div class="tarjeta"><h2>Cobro</h2><div class="campos">
       <div><label for="r-fecha">Fecha</label><input id="r-fecha" type="date" value="${hoy}"></div>
       <div><label for="r-cliente">Cliente que paga</label><input id="r-cliente" type="text" autocomplete="off"></div>
@@ -677,10 +689,10 @@ function recibosMenu(){
       <div><label for="r-detalle">Detalle (mes, servicio, factura…)</label><input id="r-detalle" type="text" autocomplete="off"></div>
     </div></div>
     <div class="tarjeta"><h2>Firmas</h2><div class="campos">
-      <div><label for="r-entrega">Entrega (nombre, por el cliente)</label><input id="r-entrega" type="text" autocomplete="off">
+      <div><label for="r-entrega">Entrega (nombre, por Seguriprev Securitas)</label><input id="r-entrega" type="text" autocomplete="off">
         <div class="firma-caja" style="margin-top:8px"><canvas id="f-entrega"></canvas>
           <button class="b sec borra" type="button" data-b="entrega">Borrar</button><span class="pie">Firma de quien entrega</span></div></div>
-      <div><label for="r-recibe">Recibe (nombre, por Securitas)</label><input id="r-recibe" type="text" autocomplete="off">
+      <div><label for="r-recibe">Recibe (nombre, por Finanzas)</label><input id="r-recibe" type="text" autocomplete="off">
         <div class="firma-caja" style="margin-top:8px"><canvas id="f-recibe"></canvas>
           <button class="b sec borra" type="button" data-b="recibe">Borrar</button><span class="pie">Firma de quien recibe</span></div></div>
     </div></div>
@@ -708,7 +720,7 @@ function recibosMenu(){
     const tipo = $("#r-tipo").value, det = $("#r-detalle").value.trim();
     const concepto = tipo === "Otro" ? (det || "Otro") : (tipo + (det ? " " + det : ""));
     const reg = { folio: sig, fecha: $("#r-fecha").value || hoy, cliente, importe: Math.round(v * 100) / 100,
-                  letra: enLetra(v), concepto, entrega, recibe, firmaEntrega: pads.entrega.png(),
+                  letra: enLetra(v), concepto, partes: PARTES, entrega, recibe, firmaEntrega: pads.entrega.png(),
                   firmaRecibe: pads.recibe.png(), capturado: new Date().toISOString() };
     recibos.push(reg);
     if (!persisteRec()) { recibos.pop(); return aviso("No se pudo guardar en esta tableta (memoria llena)"); }
@@ -719,6 +731,7 @@ function recibosMenu(){
 
 function verRecibo(folio){
   const r = recibos.find(x => x.folio === folio); if (!r) return recibosMenu();
+  const tx = textosRecibo(r);
   $("#ctx").textContent = "Recibo " + folioTxt(r.folio);
   $("#vista").innerHTML = `
     <div class="acciones no-print">
@@ -732,19 +745,18 @@ function verRecibo(folio){
       <div class="cuerpo">
         <div class="lugar">Puebla, Puebla, a ${fechaLarga(r.fecha)}</div>
         <div class="imp"><span class="n">${pesos(r.importe)}</span><span class="l">${esc(r.letra)}</span></div>
-        <p class="txt">Recibimos de <b>${esc(r.cliente.toUpperCase())}</b> la cantidad de ${pesos(r.importe)}
-          (${esc(r.letra)}), en <b>EFECTIVO</b>, por concepto de ${esc(r.concepto)}.</p>
+        <p class="txt">${esc(tx.texto)}</p>
         <table>
           <tr><td>Cliente</td><td>${esc(r.cliente.toUpperCase())}</td></tr>
           <tr><td>Concepto</td><td>${esc(r.concepto)}</td></tr>
           <tr><td>Forma de pago</td><td>Efectivo · moneda nacional (MXN)</td></tr>
-          <tr><td>Recibe</td><td>${EMPRESA} · RFC ${RFC_SEC}</td></tr>
+          ${tx.filas.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}
         </table>
         <div class="firmas">
           <div><div class="rol">ENTREGA</div><img src="${r.firmaEntrega}" alt="Firma de quien entrega">
-            <div class="linea">${esc(r.entrega.toUpperCase())}</div>por ${esc(r.cliente)}</div>
+            <div class="linea">${esc(r.entrega.toUpperCase())}</div>${esc(tx.porEntrega)}</div>
           <div><div class="rol">RECIBE</div><img src="${r.firmaRecibe}" alt="Firma de quien recibe">
-            <div class="linea">${esc(r.recibe.toUpperCase())}</div>por SECURITAS</div>
+            <div class="linea">${esc(r.recibe.toUpperCase())}</div>${esc(tx.porRecibe)}</div>
         </div>
       </div>
       <div class="leg">${DOM_SEC} · Este recibo ampara únicamente la cantidad entregada en efectivo en la fecha indicada.</div>
@@ -762,7 +774,7 @@ function dataUrl(src){
   return fetch(src).then(x => x.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }));
 }
 async function pdfRecibo(r){
-  const { jsPDF } = window.jspdf;
+  const { jsPDF } = window.jspdf, tx = textosRecibo(r);
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const M = 40, W = 612 - 2 * M, ORO = [176, 141, 79], GRIS = [107, 103, 95], TINTA = [27, 27, 27];
   doc.setProperties({ title: "Recibo " + folioTxt(r.folio) + " - " + r.cliente });
@@ -789,9 +801,9 @@ async function pdfRecibo(r){
   doc.text(letra, M + 140, y + altoImp / 2 + 3 - (letra.length - 1) * 5.5);
   y += altoImp + 22;
   doc.setTextColor(...TINTA); doc.setFontSize(10.5);
-  const parrafo = doc.splitTextToSize(`Recibimos de ${r.cliente.toUpperCase()} la cantidad de ${pesos(r.importe)} (${r.letra}), en EFECTIVO, por concepto de ${r.concepto}.`, W);
+  const parrafo = doc.splitTextToSize(tx.texto, W);
   doc.text(parrafo, M, y); y += parrafo.length * 14 + 8;
-  const filas = [["CLIENTE", r.cliente.toUpperCase()], ["CONCEPTO", r.concepto], ["FORMA DE PAGO", "Efectivo · moneda nacional (MXN)"], ["RECIBE", EMPRESA + " · RFC " + RFC_SEC]];
+  const filas = [["CLIENTE", r.cliente.toUpperCase()], ["CONCEPTO", r.concepto], ["FORMA DE PAGO", "Efectivo · moneda nacional (MXN)"], ...tx.filas.map(([k, v]) => [k.toUpperCase(), v])];
   doc.setDrawColor(226, 220, 207); doc.setLineWidth(0.6);
   for (const [k, v] of filas) {
     const val = doc.setFont("helvetica", "bold").setFontSize(9.5).splitTextToSize(v, W * 0.66);
@@ -800,7 +812,7 @@ async function pdfRecibo(r){
     y += val.length * 12 + 8; doc.line(M, y - 4, M + W, y - 4);
   }
   y += 18;
-  const col = (W - 30) / 2, firmas = [["ENTREGA", r.firmaEntrega, r.entrega, "por " + r.cliente], ["RECIBE", r.firmaRecibe, r.recibe, "por SECURITAS"]];
+  const col = (W - 30) / 2, firmas = [["ENTREGA", r.firmaEntrega, r.entrega, tx.porEntrega], ["RECIBE", r.firmaRecibe, r.recibe, tx.porRecibe]];
   firmas.forEach(([rol, img, nom, por], i) => {
     const x = M + i * (col + 30), xc = x + col / 2;
     doc.setTextColor(...ORO); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.text(rol, xc, y, { align: "center" });
